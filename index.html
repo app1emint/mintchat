@@ -256,29 +256,36 @@ body.light .pat-tip-msg{background:rgba(0,0,0,.05);color:#7c7c7c;}
 .msg-body{max-width:calc(100% - 108px);margin:0 14px;position:relative;display:flex;flex-direction:column;gap:6px;}
 .bubble{padding:9px 12px;border-radius:5px;font-size:16px;font-weight:500;line-height:1.45;word-break:break-word;position:relative;width:fit-content;}
 .msg.in .bubble{background:var(--bubble-in);color:var(--bubble-in-text);}
-.msg.in .bubble::before{content:'';position:absolute;left:-4px;top:50%;width:8.4px;height:8.4px;background:var(--bubble-in);border-radius:1.1px;transform:translateY(-50%) rotate(45deg);}
+.msg.in .bubble::before{content:'';position:absolute;left:-4px;top:20px;width:8.4px;height:8.4px;background:var(--bubble-in);border-radius:1.1px;transform:translateY(-50%) rotate(45deg);}
 .msg.out{flex-direction:row-reverse;}
 .msg.out .bubble{background:var(--bubble-out);color:var(--bubble-out-text);}
-.msg.out .bubble::before{content:'';position:absolute;right:-4px;top:50%;width:8.4px;height:8.4px;background:var(--bubble-out);border-radius:1.1px;transform:translateY(-50%) rotate(45deg);}
+.msg.out .bubble::before{content:'';position:absolute;right:-4px;top:20px;width:8.4px;height:8.4px;background:var(--bubble-out);border-radius:1.1px;transform:translateY(-50%) rotate(45deg);}
 
 
 .bubble.voice-p1{display:flex;align-items:center;gap:7px;min-width:74px;padding:10px 13px;}
 .msg.out .bubble.voice-p1{flex-direction:row-reverse;}
+.msg.in .voice-wave-icon svg{transform:scaleX(-1);}
 .bubble.no-tail::before{display:none!important;}
 .voice-wave-icon{display:flex;align-items:center;flex-shrink:0;}
 .voice-sec{font-size:15px;line-height:1;}
 
 .msg-sender{
   font-size:12px;
-  line-height:15px;
-  height:15px;
+  line-height:12px;
+  height:12px;
   color:var(--text-2);
-  margin-bottom:3px;
+  margin-bottom:1px;
   margin-left:2px;
   cursor:pointer;
 }
 /* 群聊里成员名在气泡上方，头像要对齐气泡本身，而不是对齐名字 */
-.chat-scroll.group-chat .msg.in > .avatar{margin-top:24px;}
+.chat-scroll.group-chat .msg.in{margin-top:14px;}
+.chat-scroll.group-chat .msg.in > .avatar{margin-top:2px;}
+.chat-scroll.group-chat .msg.in .msg-body{padding-top:12px;}
+.chat-scroll.group-chat .msg.in .msg-sender{position:absolute;top:-5px;left:2px;margin:0;}
+.chat-scroll.group-chat .msg.in .bubble:not(.rp-bubble):not(.tf-bubble)::before{top:15px;}
+.msg.in .msg-body{align-items:flex-start;}
+.msg.out .msg-body{align-items:flex-end;}
 
 /* ===== 红包卡片 ===== */
 .bubble.rp-bubble{
@@ -2866,15 +2873,20 @@ function initBubbleTextEdit(){
     return b;
   }
 
+  function editable(b){
+    if(!b) return false;
+    if(b.children.length) return false;       // 只处理纯文字气泡
+    if(b.classList.contains('voice-p1') || b.classList.contains('sticker-wrap')
+       || b.classList.contains('rp-bubble') || b.classList.contains('tf-bubble') || b.classList.contains('call-bubble')
+       || b.classList.contains('msg-img-wrap')) return false;
+    return true;                              // 普通文字 + 语音转文字都可编辑
+  }
+
   function tryEdit(target){
     if(deleteMode) return;
     const b = bubbleOf(target);
-    if(!b) return;
-    if(deleteMode) return;
-    if(b.classList.contains('voice-p1') || b.classList.contains('voice-text') || b.classList.contains('sticker-wrap')
-       || b.classList.contains('rp-bubble') || b.classList.contains('tf-bubble') || b.classList.contains('call-bubble')
-       || b.classList.contains('msg-img-wrap')) return;
-    if(b.children.length) return;             // 只处理纯文字气泡
+    if(!b || deleteMode) return;
+    if(!editable(b)) return;
     openEditDialog(b.textContent, function(val){
       b.textContent = val;
       saveState();
@@ -2887,8 +2899,7 @@ function initBubbleTextEdit(){
   let lastEl = null, lastT = 0;
   document.addEventListener('click', function(e){
     const b = bubbleOf(e.target);
-    if(!b){ lastEl = null; return; }
-    if(b.classList.length > 1 || b.children.length){ lastEl = null; return; }
+    if(!b || !editable(b)){ lastEl = null; return; }
     const now = Date.now();
     if(lastEl === b && now - lastT < 420){
       lastEl = null; lastT = 0;
@@ -3499,10 +3510,10 @@ function confirmVoiceSend(){
       senderLabelHtml +
       `<div class="bubble voice-p1">` +
         `<span class="voice-wave-icon">` +
-          `<svg width="17" height="17" viewBox="0 0 24 24" fill="none">` +
-            `<path d="M4.6 12l3.4-3.4L11.4 12l-3.4 3.4z" fill="currentColor"/>` +
-            `<path d="M13.8 8.2a5.4 5.4 0 0 1 0 7.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
-            `<path d="M17.4 5.1a10 10 0 0 1 0 13.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
+          `<svg width="19" height="19" viewBox="0 0 24 24" fill="none">` +
+            `<path d="M7.4 4.6 C4.7 8 4.7 16 7.4 19.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
+            `<path d="M11.9 8.8 C10.3 10.6 10.3 13.4 11.9 15.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
+            `<path d="M16.5 9.5 C18.3 10.4 19.9 11.4 20.8 12 C19.9 12.6 18.3 13.6 16.5 14.5 Z" fill="currentColor"/>` +
           `</svg>` +
         `</span>` +
         `<span class="voice-sec">${escapeHtml(sec)}"</span>` +
