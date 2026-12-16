@@ -1,0 +1,2 @@
+# mintchat
+自用
