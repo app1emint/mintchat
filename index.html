@@ -40,12 +40,13 @@ body.light{
 }
 
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--bg);}
+html,body{width:100%;height:100%;height:-webkit-fill-available;height:var(--app-h,100dvh);overflow:hidden;background:var(--bg);}
+:root{--app-h:100dvh;}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;
 }
-.screen{width:100%;height:100%;height:100dvh;position:relative;overflow:hidden;background:var(--bg);}
+.screen{width:100%;height:100%;height:-webkit-fill-available;height:var(--app-h,100dvh);position:relative;overflow:hidden;background:var(--bg);}
 
 .page{
   position:absolute;inset:0;background:var(--bg);
@@ -262,15 +263,22 @@ body.light .pat-tip-msg{background:rgba(0,0,0,.05);color:#7c7c7c;}
 
 
 .bubble.voice-p1{display:flex;align-items:center;gap:7px;min-width:74px;padding:10px 13px;}
+.msg.out .bubble.voice-p1{flex-direction:row-reverse;}
+.bubble.no-tail::before{display:none!important;}
 .voice-wave-icon{display:flex;align-items:center;flex-shrink:0;}
 .voice-sec{font-size:15px;line-height:1;}
 
 .msg-sender{
   font-size:12px;
+  line-height:15px;
+  height:15px;
   color:var(--text-2);
-  margin-bottom:2px;
+  margin-bottom:3px;
   margin-left:2px;
+  cursor:pointer;
 }
+/* 群聊里成员名在气泡上方，头像要对齐气泡本身，而不是对齐名字 */
+.chat-scroll.group-chat .msg.in > .avatar{margin-top:24px;}
 
 /* ===== 红包卡片 ===== */
 .bubble.rp-bubble{
@@ -491,7 +499,7 @@ body.light .sender-chip.active{background:#fff;color:#111;}
 .mic-in{color:#9a9a9a;flex-shrink:0;cursor:pointer;margin-left:6px;line-height:0;}
 
 .attach-panel{flex-shrink:0;background:var(--nav);max-height:0;overflow:hidden;transition:max-height .28s cubic-bezier(.32,.72,0,1);}
-.attach-panel.open{max-height:240px;}
+.attach-panel.open{max-height:min(74vh,340px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
 .attach-grid{
   display:grid;
   grid-template-columns:repeat(4,1fr);
@@ -566,7 +574,7 @@ body.light .emoji-add{border-color:rgba(0,0,0,.15);}
 
 .modal-mask{position:absolute;inset:0;background:rgba(0,0,0,.58);z-index:700;display:none;align-items:center;justify-content:center;padding:20px;}
 .modal-mask.show{display:flex;}
-.modal-box{width:100%;max-width:330px;background:#222;border-radius:14px;padding:18px 16px;color:var(--text);box-shadow:0 10px 35px rgba(0,0,0,.55);max-height:80vh;display:flex;flex-direction:column;}
+.modal-box{width:100%;max-width:330px;background:#222;border-radius:14px;padding:18px 16px;color:var(--text);box-shadow:0 10px 35px rgba(0,0,0,.55);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;}
 body.light .modal-box{background:#fff;color:#191919;}
 .modal-title{font-size:16px;font-weight:600;text-align:center;margin-bottom:14px;}
 .modal-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
@@ -583,10 +591,14 @@ body.light .modal-box{background:#fff;color:#191919;}
 .modal-btn.warn{background:#e67e22;color:#fff;}
 
 .member-list{
+  flex:1 1 auto;
+  min-height:0;
   overflow-y:auto;
-  max-height:280px;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
   display:flex;flex-direction:column;gap:8px;
   margin-bottom:6px;
+  padding-bottom:2px;
 }
 .member-row{
   display:flex;align-items:center;gap:10px;
@@ -1873,8 +1885,23 @@ function detectSafeArea(){
   }catch(e){}
 }
 
+/* iOS Safari 工具栏/横竖屏切换时刷新可视高度，避免底栏被地址栏挡住 */
+function syncAppHeight(){
+  const vv = window.visualViewport;
+  let h = vv ? vv.height : window.innerHeight;
+  if(!h || h < 200) h = window.innerHeight;
+  document.documentElement.style.setProperty('--app-h', Math.round(h) + 'px');
+}
+
 function initApp(){
   bootTheme();
+  syncAppHeight();
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', syncAppHeight);
+    window.visualViewport.addEventListener('scroll', syncAppHeight);
+  }
+  window.addEventListener('resize', function(){ setTimeout(syncAppHeight, 60); });
+  window.addEventListener('orientationchange', function(){ setTimeout(syncAppHeight, 250); });
   detectSafeArea();
   computeCardWidth();
   if(document.fonts && document.fonts.ready){
@@ -2829,15 +2856,24 @@ function handleCoverFile(ev){
 
 /* ===================== 双击消息编辑文字 ===================== */
 function initBubbleTextEdit(){
-  const sc = document.getElementById('chat-scroll');
-  if(!sc || sc.__editBound) return;
-  sc.__editBound = true;
+  if(document.__editBound) return;
+  document.__editBound = true;
+
+  function bubbleOf(target){
+    const b = target && target.closest ? target.closest('.bubble') : null;
+    if(!b) return null;
+    if(!b.closest || !b.closest('.chat-scroll')) return null;
+    return b;
+  }
 
   function tryEdit(target){
     if(deleteMode) return;
-    const b = target.closest ? target.closest('.bubble') : null;
+    const b = bubbleOf(target);
     if(!b) return;
-    if(b.classList.length > 1) return;        // 语音/图片/表情/红包/转账/通话等不动
+    if(deleteMode) return;
+    if(b.classList.contains('voice-p1') || b.classList.contains('voice-text') || b.classList.contains('sticker-wrap')
+       || b.classList.contains('rp-bubble') || b.classList.contains('tf-bubble') || b.classList.contains('call-bubble')
+       || b.classList.contains('msg-img-wrap')) return;
     if(b.children.length) return;             // 只处理纯文字气泡
     openEditDialog(b.textContent, function(val){
       b.textContent = val;
@@ -2846,11 +2882,11 @@ function initBubbleTextEdit(){
     });
   }
 
-  sc.addEventListener('dblclick', function(e){ tryEdit(e.target); });
+  document.addEventListener('dblclick', function(e){ tryEdit(e.target); });
 
   let lastEl = null, lastT = 0;
-  sc.addEventListener('click', function(e){
-    const b = e.target.closest ? e.target.closest('.bubble') : null;
+  document.addEventListener('click', function(e){
+    const b = bubbleOf(e.target);
     if(!b){ lastEl = null; return; }
     if(b.classList.length > 1 || b.children.length){ lastEl = null; return; }
     const now = Date.now();
@@ -2972,6 +3008,7 @@ function showConv(id){
   document.getElementById('chat-title').textContent = peer.name;
 
   const isGroup = !!peer.isGroup;
+  document.getElementById('chat-body').classList.toggle('group-chat', isGroup);
   document.getElementById('attach-add-member').classList.toggle('hidden', !isGroup);
   document.getElementById('attach-del-member').classList.toggle('hidden', !isGroup);
 
@@ -2997,6 +3034,7 @@ function showConv(id){
     }
     convs[id] = sc;
   }
+  sc.classList.toggle('group-chat', isGroup);
   if(sc.parentNode !== body){
     body.replaceChildren(sc);
     const banner = document.createElement('div');
@@ -3383,8 +3421,26 @@ function msgScope(){
 }
 function senderLabel(isSelf, conv, sender){
   return (conv && conv.isGroup && !isSelf)
-    ? `<div class="msg-sender">${escapeHtml(sender.name)}</div>`
+    ? `<div class="msg-sender" data-uid="${sender.id || ''}" onclick="event.stopPropagation(); editMemberName('${sender.id || ''}', this)">${escapeHtml(sender.name)}</div>`
     : '';
+}
+
+/* 修改成员昵称：同步气泡上方名字、输入栏胶囊、转账选人胶囊 */
+function editMemberName(uid, el){
+  if(deleteMode || !uid) return;
+  const p = profiles[uid];
+  if(!p) return;
+  openEditDialog(p.name, function(val){
+    p.name = val;
+    document.querySelectorAll('.msg-sender[data-uid="' + uid + '"]').forEach(function(node){
+      node.textContent = val;
+    });
+    renderSenderChips();
+    var tfBox = document.getElementById('tf-chips');
+    if(tfBox && tfBox.children.length) renderTfChips();
+    saveState();
+    toast('已修改昵称');
+  });
 }
 function newMsgEl(isSelf){
   const msg = document.createElement('div');
@@ -3451,7 +3507,7 @@ function confirmVoiceSend(){
         `</span>` +
         `<span class="voice-sec">${escapeHtml(sec)}"</span>` +
       `</div>` +
-      (text ? `<div class="bubble">${escapeHtml(text)}</div>` : '') +
+      (text ? `<div class="bubble no-tail voice-text">${escapeHtml(text)}</div>` : '') +
     `</div>`;
 
   sc.appendChild(msg);
