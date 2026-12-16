@@ -1,7 +1,7 @@
 {
   "name": "mintchat",
   "short_name": "mintchat",
-  "description": "mintchat PWA网页应用",
+  "description": "mintchat",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
