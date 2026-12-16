@@ -41,13 +41,17 @@ body.light{
 
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 :root{--app-h:100dvh;}
-html{width:100%;height:100%;overflow:hidden;background:var(--bg);overscroll-behavior:none;}
-body{position:fixed;top:0;left:0;width:100%;height:var(--app-h,100dvh);overflow:hidden;background:var(--bg);}
+html{width:100%;height:100%;height:-webkit-fill-available;overflow:hidden;background:var(--bg);overscroll-behavior:none;}
+body{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;min-height:100dvh;overflow:hidden;background:var(--bg);}
+/* iPhone 键盘弹起：整体缩到可视区，底栏紧跟键盘上沿，不再留黑块 */
+html.kb-open body{height:var(--kb-h,100%);bottom:auto;}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;
 }
-.screen{width:100%;height:100%;height:-webkit-fill-available;height:var(--app-h,100dvh);position:relative;overflow:hidden;background:var(--bg);}
+.screen{position:absolute;inset:0;width:100%;height:auto;min-height:100dvh;overflow:hidden;background:var(--bg);}
+html.kb-open .screen{height:var(--kb-h,100%);min-height:0;top:0;bottom:auto;left:0;right:0;}
+html.kb-open body{min-height:0;}
 
 .page{
   position:absolute;inset:0;background:var(--bg);
@@ -1893,47 +1897,56 @@ function detectSafeArea(){
   }catch(e){}
 }
 
-/* iOS Safari 工具栏/横竖屏切换时刷新可视高度，避免底栏被地址栏挡住 */
+/* ---------- iOS 视口 / 键盘处理 ----------
+   页面高度完全交给 CSS（fixed + 100%）铺满布局视口；
+   JS 只在“键盘确实弹起”时把整体收缩到可视区域，
+   避免 visualViewport 偶发报小导致整页缩水、底部留出一大块空白。 */
+function isTypingEl(el){
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+}
 function syncAppHeight(){
   const de = document.documentElement;
   const vv = window.visualViewport;
-  let h = (vv && vv.height) ? vv.height : (de.clientHeight || window.innerHeight);
-  if(!h || h < 200) h = window.innerHeight;
-  de.style.setProperty('--app-h', Math.round(h) + 'px');
-  // iOS 聚焦输入框时会把整个视觉视口往上推，这里立刻拉回顶部，避免露出一大块空白
-  if(vv && vv.offsetTop > 0){ window.scrollTo(0, 0); }
-  if(window.scrollY || window.pageYOffset){ window.scrollTo(0, 0); }
+  const layoutH = window.innerHeight || de.clientHeight || 0;
+  const visH = (vv && vv.height) ? vv.height : layoutH;
+  if(!visH || visH < 200){ de.classList.remove('kb-open'); de.style.removeProperty('--kb-h'); return; }
+  const focused = isTypingEl(document.activeElement);
+  const gap = layoutH - visH;
+  const kbOpen = focused && gap > 120;   // 键盘弹起判定：有输入焦点 + 可视区明显变矮
+  de.classList.toggle('kb-open', kbOpen);
+  if(kbOpen){
+    de.style.setProperty('--kb-h', Math.round(visH) + 'px');
+  }else{
+    de.style.removeProperty('--kb-h');
+  }
+  if(vv && vv.offsetTop > 0 && !window.scrollY){ window.scrollTo(0, 0); }
 }
 
-function initApp(){
-  bootTheme();
+function initViewportSync(){
   syncAppHeight();
   if(window.visualViewport){
     window.visualViewport.addEventListener('resize', syncAppHeight);
     window.visualViewport.addEventListener('scroll', syncAppHeight);
   }
   window.addEventListener('resize', function(){ setTimeout(syncAppHeight, 60); });
-  window.addEventListener('orientationchange', function(){ setTimeout(syncAppHeight, 250); });
+  window.addEventListener('orientationchange', function(){ setTimeout(syncAppHeight, 300); });
   document.addEventListener('focusin', function(e){
-    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)){
-      [80, 260, 520].forEach(function(t){ setTimeout(syncAppHeight, t); });
-    }
+    if(isTypingEl(e.target)){ [50, 200, 450].forEach(function(t){ setTimeout(syncAppHeight, t); }); }
   });
   document.addEventListener('focusout', function(){
-    [80, 260, 520].forEach(function(t){ setTimeout(syncAppHeight, t); });
+    // 键盘收起后一定要复位，否则会一直矮一截
+    [50, 200, 450, 800].forEach(function(t){ setTimeout(syncAppHeight, t); });
+  });
+  window.addEventListener('pageshow', function(){ syncAppHeight(); });
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden){ syncAppHeight(); setTimeout(syncAppHeight, 300); }
   });
   setTimeout(syncAppHeight, 300);
-  window.addEventListener('pageshow', syncAppHeight);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncAppHeight(); });
-  // 看门狗：iOS 有时不派发 resize，发现高度对不上就自动纠正
-  setInterval(function(){
-    const vv = window.visualViewport;
-    const target = vv ? Math.round(vv.height) : window.innerHeight;
-    const cur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-h')) || 0;
-    if(!target || target < 200) return;
-    if(Math.abs(cur - target) > 40) syncAppHeight();
-    else if(vv && vv.offsetTop > 0) window.scrollTo(0, 0);
-  }, 900);
+}
+
+function initApp(){
+  bootTheme();
+  initViewportSync();
   detectSafeArea();
   computeCardWidth();
   if(document.fonts && document.fonts.ready){
