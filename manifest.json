@@ -2,41 +2,24 @@
   "name": "mintchat",
   "short_name": "mintchat",
   "description": "mintchat",
-  "lang": "zh-CN",
-  "start_url": "./",
-  "scope": "./",
+  "scope": "/mintchat/",
+  "start_url": "/mintchat/",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
   "orientation": "portrait",
-  "background_color": "#111111",
   "theme_color": "#111111",
+  "background_color": "#111111",
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "https://s1.imagehub.cc/images/2026/12/17/c352f6b3c4ee6f6cb295c687e92dd99a.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
