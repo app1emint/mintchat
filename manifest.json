@@ -1,7 +1,7 @@
 {
   "name": "mintchat",
   "short_name": "mintchat",
-  "description": "mintchat · 仿 iOS 微信界面 · 本地模拟演示",
+  "description": "mintchat",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
